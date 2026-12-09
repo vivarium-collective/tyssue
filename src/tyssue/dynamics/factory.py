@@ -4,6 +4,7 @@ from copy import deepcopy
 import pandas as pd
 import numpy as np
 
+from ..geometry.periodic import constrain_gradient
 from .effectors import dimensionalize as dimensionalize
 from .effectors import normalize as normalize
 
@@ -122,6 +123,7 @@ Setting all default values to 1.0 for now
 
             grad_i = sum([g for g in (grad_s, grad_t, grad_v) if g is not None])
 
+            constrain_gradient(eptm, grad_i)
             return grad_i / norm_factor
 
     return NewModel
@@ -253,6 +255,7 @@ Setting all default values to 1.0 for now
             # g_proj_plane = g - dot_product * n_hat
             # grad_i = pd.DataFrame(g_proj_plane, columns=['gx', 'gy', 'gz'])
 
+            constrain_gradient(eptm, grad_i)
             return grad_i / norm_factor
 
     return NewModel
@@ -379,6 +382,7 @@ Setting all default values to 1.0 for now
             grad_i.loc[(eptm.vert_df["boundary"] == 1) & (eptm.vert_df["z"] < 0), ["gx", "gy", "gz"]] = 0
             grad_i.loc[(eptm.vert_df["boundary"] == 1) & (eptm.vert_df["z"] > 0), ["gx", "gy"]] = 0
 
+            constrain_gradient(eptm, grad_i)
             return grad_i / norm_factor
 
     return NewModel
@@ -503,6 +507,7 @@ Setting all default values to 1.0 for now
             mask = eptm.vert_df["boundary"].values
             grad_i.loc[mask == 1, ["gx", "gy", "gz"]] = 0
 
+            constrain_gradient(eptm, grad_i)
             return grad_i / norm_factor
 
     return NewModel

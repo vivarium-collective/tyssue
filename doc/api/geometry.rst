@@ -10,6 +10,12 @@ Base geometry
    :members:
    :undoc-members:
 
+Periodic boundaries and walls
+-----------------------------
+
+.. automodule:: tyssue.geometry.periodic
+   :members:
+
 Planar geometries
 -----------------
 

@@ -58,28 +58,32 @@ class CylinderGeometry(SheetGeometry):
         without neighbours gets a zero deviation.
         """
         vert_df, edge_df = sheet.vert_df, sheet.edge_df
-        pos = vert_df[["x", "y", "z"]].to_numpy(dtype=float)
-        n_verts = len(pos)
+        n_verts = len(vert_df)
         srce = vert_df.index.get_indexer(edge_df["srce"].to_numpy())
         trgt = vert_df.index.get_indexer(edge_df["trgt"].to_numpy())
+        # edge vectors, minimum images for a periodic tube
+        dpos = edge_df[["dx", "dy", "dz"]].to_numpy(dtype=float)
 
         # each (vertex, neighbour) pair once, whichever way the edge runs
         linked = (srce >= 0) & (trgt >= 0) & (srce != trgt)
         s, t = srce[linked].astype(np.int64), trgt[linked].astype(np.int64)
-        pairs = np.unique(np.concatenate([s * n_verts + t, t * n_verts + s]))
-        vert, neighbor = pairs // n_verts, pairs % n_verts
+        codes = np.concatenate([s * n_verts + t, t * n_verts + s])
+        # vector from the vertex to its neighbour
+        to_neighbor = np.concatenate([dpos[linked], -dpos[linked]])
+        codes, first = np.unique(codes, return_index=True)
+        vert = codes // n_verts
 
-        neighbor_sum = np.zeros_like(pos)
-        np.add.at(neighbor_sum, vert, pos[neighbor])
+        neighbor_sum = np.zeros((n_verts, 3))
+        np.add.at(neighbor_sum, vert, to_neighbor[first])
         degree = np.bincount(vert, minlength=n_verts)
         has_neighbors = degree > 0
 
-        deviation = np.zeros_like(pos)
+        deviation = np.zeros((n_verts, 3))
         deviation[has_neighbors] = (
-            pos[has_neighbors] - neighbor_sum[has_neighbors] / degree[has_neighbors, None]
+            -neighbor_sum[has_neighbors] / degree[has_neighbors, None]
         )
         dev_length = np.linalg.norm(deviation, axis=1)
-        grad = np.zeros_like(pos)
+        grad = np.zeros_like(deviation)
         nonzero = dev_length > 0
         grad[nonzero] = deviation[nonzero] / dev_length[nonzero, None]
 
@@ -93,7 +97,21 @@ class CylinderGeometry(SheetGeometry):
         The volume enclosed by the faces is closed at each open end by a cone
         whose base is the mean radius of the border vertices on that side
         (z > 0 or z < 0) and whose apex is the origin.
+
+        For a tube periodic along z (`settings["boundaries"]` has "z"), there
+        are no open ends: the volume of one period is the flux of (x, y, 0) / 2
+        through the faces.
         """
+        if "z" in (sheet.settings.get("boundaries") or {}):
+            edge_df = sheet.edge_df
+            centers = (
+                edge_df[["fx", "fy"]].to_numpy()
+                + edge_df[["sx", "sy"]].to_numpy()
+                + edge_df[["tx", "ty"]].to_numpy()
+            ) / 3
+            sub_vol = np.sum(centers * edge_df[["nx", "ny"]].to_numpy(), axis=1) / 4
+            sheet.settings["lumen_vol"] = float(sub_vol.sum())
+            return
         lumen_pos_faces = sheet.edge_df[["f" + c for c in sheet.coords]].to_numpy()
         lumen_sub_vol = (
             np.sum(lumen_pos_faces * sheet.edge_df[sheet.ncoords].to_numpy(), axis=1) / 6

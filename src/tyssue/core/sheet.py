@@ -409,7 +409,9 @@ class Sheet(Epithelium):
             self.edge_df[column] = edges_tensions
 
     @classmethod
-    def planar_sheet_2d(cls, identifier, nx, ny, distx, disty, noise=None):
+    def planar_sheet_2d(
+        cls, identifier, nx, ny, distx, disty, noise=None, periodic=None
+    ):
         """Creates a planar sheet from an hexagonal grid of cells.
 
         Parameters
@@ -421,6 +423,12 @@ class Sheet(Epithelium):
           the distances in x and y between the cells
         noise : float, default None
           position noise on the hexagonal grid
+        periodic : {None, "x", "y", "xy", True}, default None
+          the periodic axes. If given, the sheet is in a box of size about
+          `nx * distx` by `ny * disty`, periodic along those axes and closed
+          by flat walls along the other (see
+          :func:`tyssue.generation.from_periodic_voronoi`). `ny` must be even
+          for a periodic y axis. True means "xy".
 
         Returns
         -------
@@ -434,11 +442,21 @@ class Sheet(Epithelium):
         from ..generation import from_2d_voronoi, hexa_grid2d
 
         grid = hexa_grid2d(nx, ny, distx, disty, noise)
-        datasets = from_2d_voronoi(Voronoi(grid))
-        return cls(identifier, datasets, specs=planar_spec(), coords=["x", "y"])
+        if periodic is None or periodic is False:
+            datasets = from_2d_voronoi(Voronoi(grid))
+            return cls(identifier, datasets, specs=planar_spec(), coords=["x", "y"])
+
+        datasets, specs = _periodic_hexa_datasets(
+            grid, nx, ny, distx, disty, periodic, planar_spec()
+        )
+        sheet = cls(identifier, datasets, specs=specs, coords=["x", "y"])
+        sheet.reset_topo()
+        return sheet
 
     @classmethod
-    def planar_sheet_3d(cls, identifier, nx, ny, distx, disty, noise=None):
+    def planar_sheet_3d(
+        cls, identifier, nx, ny, distx, disty, noise=None, periodic=None
+    ):
         """Creates a planar sheet from an hexagonal grid of cells.
 
         Parameters
@@ -450,6 +468,8 @@ class Sheet(Epithelium):
           the distances in x and y between the cells
         noise : float, default None
           position noise on the hexagonal grid
+        periodic : {None, "x", "y", "xy", True}, default None
+          the periodic axes, see :meth:`planar_sheet_2d`
 
         Returns
         -------
@@ -462,12 +482,45 @@ class Sheet(Epithelium):
         from ..generation import from_2d_voronoi, hexa_grid2d
 
         grid = hexa_grid2d(nx, ny, distx, disty, noise)
-        datasets = from_2d_voronoi(Voronoi(grid))
+        if periodic is None or periodic is False:
+            datasets = from_2d_voronoi(Voronoi(grid))
+            specs = flat_sheet()
+        else:
+            datasets, specs = _periodic_hexa_datasets(
+                grid, nx, ny, distx, disty, periodic, flat_sheet()
+            )
         # float, so displacements are not truncated
         datasets["vert"]["z"] = 0.0
         datasets["face"]["z"] = 0.0
 
-        return cls(identifier, datasets, specs=flat_sheet(), coords=["x", "y", "z"])
+        sheet = cls(identifier, datasets, specs=specs, coords=["x", "y", "z"])
+        if periodic:
+            sheet.reset_topo()
+        return sheet
+
+
+def _periodic_hexa_datasets(grid, nx, ny, distx, disty, periodic, specs):
+    """Datasets of a hexagonal grid in a box periodic along `periodic`,
+    with walls along the other in-plane axis."""
+    from ..generation import from_periodic_voronoi
+    from ..generation.from_voronoi import _periodic_axes
+
+    axes = _periodic_axes(periodic, ["x", "y"])
+    if "y" in axes and ny % 2:
+        raise ValueError("ny must be even for a periodic y axis")
+    if "x" in axes:
+        x_bounds = [-distx / 4, nx * distx - distx / 4]
+    else:
+        x_bounds = [-distx / 2, nx * distx]
+    y_bounds = [-disty / 2, ny * disty - disty / 2]
+    bounds = {"x": x_bounds, "y": y_bounds}
+    # keep the noisy centers away from the walls
+    for k, u in enumerate(("x", "y")):
+        if u not in axes:
+            lo, hi = bounds[u]
+            margin = 0.01 * (distx, disty)[k]
+            grid[:, k] = np.clip(grid[:, k], lo + margin, hi - margin)
+    return from_periodic_voronoi(grid, bounds, periodic=axes, specs=specs)
 
 
 def get_opposite(edge_df, raise_if_invalid=False):

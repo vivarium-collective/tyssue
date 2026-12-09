@@ -4,6 +4,7 @@ parts:
   - caption: Getting started
     chapters:
       - file: install
+      - file: periodic
   - caption: Tutorials
     chapters:
       - file: notebooks/00-Basic_Usage

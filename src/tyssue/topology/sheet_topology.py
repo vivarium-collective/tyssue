@@ -4,6 +4,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
+from ..geometry.periodic import periodic_local
 from .base_topology import add_vert, close_face, collapse_edge, remove_face
 from .base_topology import split_vert as base_split_vert
 
@@ -59,6 +60,7 @@ def split_vert(
     return new_edges
 
 
+@periodic_local("edge")
 def type1_transition(sheet, edge01, *, remove_tri_faces=True, multiplier=1.5):
     """Performs a type 1 transition around the edge edge01
 
@@ -116,6 +118,7 @@ def type1_transition(sheet, edge01, *, remove_tri_faces=True, multiplier=1.5):
     return 0
 
 
+@periodic_local("vert")
 def t3_transition(sheet, vert, edge, snap=True, reindex=True):
     """Performs a type 3 transition: merges the border vertex `vert` into the
     free (border) half-edge `edge` of another cell.
@@ -205,6 +208,7 @@ def _reserve_unique_id(sheet, element):
     return uid
 
 
+@periodic_local("face")
 def cell_division(sheet, mother, geom, angle=None):
     """Causes a cell to divide
 
@@ -222,29 +226,9 @@ def cell_division(sheet, mother, geom, angle=None):
 
     Notes
     -----
-    - Function checks for perodic boundaries if there are, it checks if dividing cell
-      rests on an edge of the periodic boundaries if so, it displaces the boundaries
-      by a half a period and moves the target cell in the bulk of the tissue. It then
-      performs cell division normally and reverts the periodic boundaries
-      to the original configuration
+    For a periodic sheet, the division happens in a box centred on the
+    mother cell (see :func:`tyssue.geometry.periodic.periodic_local`).
     """
-
-    if sheet.settings.get("boundaries") is not None:
-        mother_on_periodic_boundary = False
-        if (
-            sheet.face_df.loc[mother]["at_x_boundary"]
-            or sheet.face_df.loc[mother]["at_y_boundary"]
-        ):
-            mother_on_periodic_boundary = True
-            saved_boundary = sheet.specs["settings"]["boundaries"].copy()
-            for u, boundary in sheet.settings["boundaries"].items():
-                if sheet.face_df.loc[mother][f"at_{u}_boundary"]:
-                    period = boundary[1] - boundary[0]
-                    sheet.specs["settings"]["boundaries"][u] = [
-                        boundary[0] + period / 2.0,
-                        boundary[1] + period / 2.0,
-                    ]
-            geom.update_all(sheet)
 
     if not sheet.face_df.loc[mother, "is_alive"]:
         logger.warning("Cell %s is not alive and cannot devide", mother)
@@ -257,10 +241,6 @@ def cell_division(sheet, mother, geom, angle=None):
     vert_b, *_ = add_vert(sheet, edge_b)
     sheet.vert_df.index.name = "vert"
     daughter = face_division(sheet, mother, vert_a, vert_b)
-
-    if sheet.settings.get("boundaries") is not None and mother_on_periodic_boundary:
-        sheet.specs["settings"]["boundaries"] = saved_boundary
-        geom.update_all(sheet)
 
     sheet.network_changed = True
 
