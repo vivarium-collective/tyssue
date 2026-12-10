@@ -2,7 +2,8 @@
 
 ## Periodic boundaries and walls
 
-See the new "Periodic boundaries and walls" documentation page.
+See the new "Periodic boundaries and walls" documentation page, and the
+"Periodic boundaries and walls" tutorial, with movies in 2D and 3D.
 
 - **Periodic boundaries for every geometry and solver.** Set
   `settings["boundaries"]` along any subset of axes. The edge positions are
@@ -11,7 +12,10 @@ See the new "Periodic boundaries and walls" documentation page.
   right for 2D faces before). New module `tyssue.geometry.periodic`.
 - **Flat walls**, `settings["walls"]` with `vert_df["wall_<u>"]` flags: wall
   vertices stay on their wall and slide along it, with any solver, including
-  vivarium-tyssue's.
+  vivarium-tyssue's. The non periodic axes can also keep free borders
+  (`walls=False`, or `walls="z"` for some axes only, in the generators).
+- The geometry update warns when a cell is too long (more than about half a
+  period) to be unwrapped, instead of computing a wrong geometry silently.
 - **Generators:** `generation.from_periodic_voronoi`,
   `generation.periodic_cylinder`, and a `periodic=` argument to
   `Sheet.planar_sheet_2d` and `Sheet.planar_sheet_3d`.

@@ -1,7 +1,7 @@
 Epithelium generation
 =====================
 
-Functions that create meshes: hexagonal grids, Voronoi tessellations, spheres, ellipsoids and cylinders, and extrusion of a sheet into a monolayer.
+Functions that create meshes: hexagonal grids, Voronoi tessellations, spheres, ellipsoids and cylinders, and extrusion of a sheet into a monolayer. `from_periodic_voronoi` and `periodic_cylinder` create periodic tissues, see :doc:`../periodic`.
 
 Shapes
 ------

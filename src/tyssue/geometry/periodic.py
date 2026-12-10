@@ -24,6 +24,7 @@ models' gradients have their wall-normal component set to zero
 
 import inspect
 import logging
+import warnings
 from contextlib import contextmanager
 from functools import wraps
 
@@ -158,7 +159,20 @@ def update_periodic_dcoords(eptm):
             ref[:, k] = lo + (hi - lo) * mean / (2 * np.pi)
         srce = ref + minimum_image(srce - ref, eptm)
         trgt = ref + minimum_image(trgt - ref, eptm)
+        short = dpos
         dpos = trgt - srce
+        # a cell longer than about half a period is unwrapped across the box:
+        # its edges are then not their minimum image any more
+        scale = max(hi - lo for lo, hi in boundaries.values())
+        torn = np.abs(dpos - short).max(axis=1) > 1e-9 * scale
+        if torn.any():
+            warnings.warn(
+                f"{np.unique(groups[torn]).size} {key}(s) span more than about "
+                "half a period and are unwrapped across the box: their geometry "
+                "is wrong. Use a larger box, or smaller cells.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
 
     eptm.edge_df[["s" + c for c in coords]] = srce
     eptm.edge_df[["t" + c for c in coords]] = trgt

@@ -410,7 +410,7 @@ class Sheet(Epithelium):
 
     @classmethod
     def planar_sheet_2d(
-        cls, identifier, nx, ny, distx, disty, noise=None, periodic=None
+        cls, identifier, nx, ny, distx, disty, noise=None, periodic=None, walls=True
     ):
         """Creates a planar sheet from an hexagonal grid of cells.
 
@@ -425,10 +425,12 @@ class Sheet(Epithelium):
           position noise on the hexagonal grid
         periodic : {None, "x", "y", "xy", True}, default None
           the periodic axes. If given, the sheet is in a box of size about
-          `nx * distx` by `ny * disty`, periodic along those axes and closed
-          by flat walls along the other (see
+          `nx * distx` by `ny * disty`, periodic along those axes (see
           :func:`tyssue.generation.from_periodic_voronoi`). `ny` must be even
           for a periodic y axis. True means "xy".
+        walls : bool, default True
+          with `periodic`, whether the other in-plane axis is closed by flat
+          walls, or ends with a straight free border.
 
         Returns
         -------
@@ -447,7 +449,7 @@ class Sheet(Epithelium):
             return cls(identifier, datasets, specs=planar_spec(), coords=["x", "y"])
 
         datasets, specs = _periodic_hexa_datasets(
-            grid, nx, ny, distx, disty, periodic, planar_spec()
+            grid, nx, ny, distx, disty, periodic, planar_spec(), walls
         )
         sheet = cls(identifier, datasets, specs=specs, coords=["x", "y"])
         sheet.reset_topo()
@@ -455,7 +457,7 @@ class Sheet(Epithelium):
 
     @classmethod
     def planar_sheet_3d(
-        cls, identifier, nx, ny, distx, disty, noise=None, periodic=None
+        cls, identifier, nx, ny, distx, disty, noise=None, periodic=None, walls=True
     ):
         """Creates a planar sheet from an hexagonal grid of cells.
 
@@ -470,6 +472,9 @@ class Sheet(Epithelium):
           position noise on the hexagonal grid
         periodic : {None, "x", "y", "xy", True}, default None
           the periodic axes, see :meth:`planar_sheet_2d`
+        walls : bool, default True
+          walls or free border along the non periodic in-plane axis, see
+          :meth:`planar_sheet_2d`
 
         Returns
         -------
@@ -487,7 +492,7 @@ class Sheet(Epithelium):
             specs = flat_sheet()
         else:
             datasets, specs = _periodic_hexa_datasets(
-                grid, nx, ny, distx, disty, periodic, flat_sheet()
+                grid, nx, ny, distx, disty, periodic, flat_sheet(), walls
             )
         # float, so displacements are not truncated
         datasets["vert"]["z"] = 0.0
@@ -499,9 +504,9 @@ class Sheet(Epithelium):
         return sheet
 
 
-def _periodic_hexa_datasets(grid, nx, ny, distx, disty, periodic, specs):
+def _periodic_hexa_datasets(grid, nx, ny, distx, disty, periodic, specs, walls=True):
     """Datasets of a hexagonal grid in a box periodic along `periodic`,
-    with walls along the other in-plane axis."""
+    with walls (or a free border) along the other in-plane axis."""
     from ..generation import from_periodic_voronoi
     from ..generation.from_voronoi import _periodic_axes
 
@@ -514,13 +519,14 @@ def _periodic_hexa_datasets(grid, nx, ny, distx, disty, periodic, specs):
         x_bounds = [-distx / 2, nx * distx]
     y_bounds = [-disty / 2, ny * disty - disty / 2]
     bounds = {"x": x_bounds, "y": y_bounds}
-    # keep the noisy centers away from the walls
+    # keep the noisy centers away from the bounds
     for k, u in enumerate(("x", "y")):
         if u not in axes:
             lo, hi = bounds[u]
             margin = 0.01 * (distx, disty)[k]
             grid[:, k] = np.clip(grid[:, k], lo + margin, hi - margin)
-    return from_periodic_voronoi(grid, bounds, periodic=axes, specs=specs)
+    walls = [u for u in ("x", "y") if u not in axes] if walls else False
+    return from_periodic_voronoi(grid, bounds, periodic=axes, specs=specs, walls=walls)
 
 
 def get_opposite(edge_df, raise_if_invalid=False):

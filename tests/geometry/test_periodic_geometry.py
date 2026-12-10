@@ -182,8 +182,11 @@ def test_periodic_gradients(kind, periodic):
 
     rng = np.random.default_rng(7)
     if kind == "bulk":
+        # a jittered grid: random points can make cells longer than half
+        # a period, which can not be unwrapped
         bounds = {"x": [0, 4.0], "y": [0, 4.0], "z": [0, 4.0]}
-        points = rng.random((64, 3)) * 4.0
+        grid = np.stack(np.meshgrid(*[np.arange(4) + 0.5] * 3, indexing="ij"))
+        points = grid.reshape(3, -1).T + rng.uniform(-0.25, 0.25, (64, 3))
     else:
         bounds = {"x": [0, 6.0], "y": [0, 6.0]}
         points = rng.random((36, 2)) * 6.0

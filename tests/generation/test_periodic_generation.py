@@ -76,6 +76,48 @@ def test_periodic_voronoi_3d(periodic):
         assert on_wall.loc[free_verts].all()
 
 
+@pytest.mark.parametrize("walls", [False, None, "z", ["y"]])
+def test_periodic_voronoi_free_borders(walls):
+    """Non periodic axes end with a free border unless they are wall axes."""
+    # a jittered grid: random points can make cells longer than half a period
+    rng = np.random.default_rng(2)
+    grid = np.stack(np.meshgrid(*(np.arange(n) + 0.5 for n in (4, 4, 3)), indexing="ij"))
+    points = grid.reshape(3, -1).T + rng.uniform(-0.2, 0.2, (48, 3))
+    bounds = {"x": [0, 4.0], "y": [0, 4.0], "z": [0, 3.0]}
+    datasets, specs = from_periodic_voronoi(points, bounds, periodic="x", walls=walls)
+    eptm = Epithelium("3d", datasets, specs)
+    eptm.reset_topo()
+    BulkGeometry.update_all(eptm)
+    assert eptm.validate()
+    np.testing.assert_allclose(eptm.cell_df["vol"].sum(), 48.0)
+
+    wall_axes = list(walls or "")
+    expected = {u: bounds[u] for u in wall_axes}
+    assert eptm.settings.get("walls", {}) == expected
+    assert eptm.settings["boundaries"] == {"x": bounds["x"]}
+    assert sorted(c for c in eptm.vert_df if c.startswith("wall_")) == [
+        f"wall_{u}" for u in wall_axes
+    ]
+    if expected:
+        _check_walls(eptm, expected)
+    # the free border is still flat, at the bounds
+    eptm.get_opposite_faces()
+    free = eptm.face_df["opposite"] < 0
+    assert free.any()
+
+
+def test_planar_sheet_free_borders():
+    sheet = Sheet.planar_sheet_2d("p", 6, 6, 1.0, np.sqrt(3) / 2, periodic="x", walls=False)
+    PlanarGeometry.update_all(sheet)
+    assert sheet.validate()
+    assert "walls" not in sheet.settings
+    assert "wall_y" not in sheet.vert_df
+    assert (sheet.edge_df["opposite"] < 0).any()
+    sheet3d = Sheet.planar_sheet_3d("p", 6, 4, 1.0, 1.0, periodic="y", walls=False)
+    assert sheet3d.validate()
+    assert "walls" not in sheet3d.settings
+
+
 def test_periodic_voronoi_errors():
     points = hexa_grid2d(4, 4, 1, 1)
     with pytest.raises(ValueError):
@@ -85,6 +127,11 @@ def test_periodic_voronoi_errors():
         from_periodic_voronoi(points, {"x": [0, 4], "y": [-0.5, 3.5]}, periodic="y")
     with pytest.raises(ValueError):
         from_periodic_voronoi(points, {"x": [-0.5, 4], "y": [-0.5, 3.5]}, periodic="w")
+    with pytest.raises(ValueError):
+        # walls along a periodic axis
+        from_periodic_voronoi(
+            points, {"x": [-0.5, 4], "y": [-0.5, 3.5]}, periodic="x", walls="x"
+        )
 
 
 @pytest.mark.parametrize("periodic", ["x", "y", "xy", True])
@@ -129,3 +176,15 @@ def test_periodic_cylinder():
     assert 0.9 * tube < sheet.settings["lumen_vol"] < tube
     with pytest.raises(ValueError):
         periodic_cylinder(12, 5)
+
+
+def test_long_cells_warn():
+    """Cells longer than half a period can not be unwrapped: warn."""
+    rng = np.random.default_rng(2)
+    points = rng.random((48, 3)) * [4.0, 4.0, 3.0]
+    bounds = {"x": [0, 4.0], "y": [0, 4.0], "z": [0, 3.0]}
+    datasets, specs = from_periodic_voronoi(points, bounds, periodic="z")
+    eptm = Epithelium("3d", datasets, specs)
+    eptm.reset_topo()
+    with pytest.warns(RuntimeWarning, match="half a period"):
+        BulkGeometry.update_all(eptm)

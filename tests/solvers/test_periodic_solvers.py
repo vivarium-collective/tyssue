@@ -136,3 +136,22 @@ def test_chiral_strip_with_walls():
     high = disp[flags.to_numpy() > 0, 0].mean()
     assert abs(low) > 1e-3 and abs(high) > 1e-3
     assert np.sign(low) != np.sign(high)
+
+
+def test_free_border_strip():
+    """Without walls, the border vertices of a strip periodic in x move
+    freely: the strip contracts along y under line tension."""
+    sheet = Sheet.planar_sheet_2d(
+        "strip", 10, 6, 1.0, np.sqrt(3) / 2, periodic="x", walls=False
+    )
+    model = model_factory([effectors.LineTension, effectors.FaceAreaElasticity])
+    sheet.update_specs(model.specs, reset=True)
+    PlanarGeometry.update_all(sheet)
+    sheet.face_df["prefered_area"] = sheet.face_df["area"].mean()
+    sheet.edge_df["line_tension"] = 0.2
+    sheet.vert_df["viscosity"] = 1.0
+    height = np.ptp(sheet.vert_df["y"])
+    EulerSolver(sheet, PlanarGeometry, model).solve(tf=2.0, dt=0.02)
+    assert np.ptp(sheet.vert_df["y"]) < height
+    assert box_lengths(sheet)[0] == pytest.approx(10.0)
+    assert sheet.validate()

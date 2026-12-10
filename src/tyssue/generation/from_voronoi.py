@@ -166,6 +166,23 @@ def _periodic_axes(periodic, coords):
     return [u for u in coords if u in axes]
 
 
+def _wall_axes(walls, coords, periodic):
+    """Normalizes `walls` (True, False, None, "y", ["y", "z"]...) to the list
+    of the non-periodic axes of `coords` closed by walls."""
+    free = [u for u in coords if u not in periodic]
+    if walls is True:
+        return free
+    if walls is None or walls is False:
+        return []
+    axes = list(walls)
+    wrong = [u for u in axes if u not in free]
+    if wrong:
+        raise ValueError(
+            f"Wall axes {wrong} must be non periodic axes of {coords}, not {periodic}"
+        )
+    return [u for u in free if u in axes]
+
+
 def _merge_points(pos, lower, lengths, periodic_mask, tol):
     """Labels the points of `pos` that are within `tol` of each other,
     accounting for periodicity along the axes of `periodic_mask`."""
@@ -212,15 +229,17 @@ def _ordered(vertices, center, normal=None):
     return np.argsort(angles)
 
 
-def from_periodic_voronoi(points, bounds, periodic=None, specs=None, tol=1e-6):
+def from_periodic_voronoi(
+    points, bounds, periodic=None, specs=None, tol=1e-6, walls=True
+):
     """Creates a 2D sheet or a 3D bulk tissue from the Voronoi tessellation
-    of `points` in a box, periodic along some axes and closed by flat walls
-    along the others.
+    of `points` in a box, periodic along some axes. Along the others, the
+    tissue ends at the bounds, with a free border or closed by a flat wall.
 
     The points are tiled across the periodic images and mirrored across the
-    walls, so the Voronoi ridges fall exactly on the walls. Only the cells
-    of the original points are kept, and the periodic images of their
-    vertices are merged.
+    bounds of the other axes, so the Voronoi ridges fall exactly on those
+    bounds. Only the cells of the original points are kept, and the periodic
+    images of their vertices are merged.
 
     Parameters
     ----------
@@ -231,7 +250,6 @@ def from_periodic_voronoi(points, bounds, periodic=None, specs=None, tol=1e-6):
         `{"x": [lo, hi], "y": [lo, hi], ...}` for every axis
     periodic : str, list or bool, optional
         the periodic axes, e.g. "x", "xy" or ["x", "z"]; True for all of them.
-        The other axes have walls at their bounds.
     specs : dict, optional
         the specs to update with the box settings, by default
         :func:`tyssue.config.geometry.planar_spec` in 2D and
@@ -239,22 +257,34 @@ def from_periodic_voronoi(points, bounds, periodic=None, specs=None, tol=1e-6):
     tol : float, default 1e-6
         relative tolerance (to the largest box length) for merging vertices
         and finding the wall vertices
+    walls : bool, str or list, default True
+        the non periodic axes closed by flat walls: True for all of them,
+        False (or None) for none, or e.g. "z" or ["y", "z"]. Along the other
+        non periodic axes, the tissue has a free border at the bounds.
 
     Returns
     -------
     datasets : dict of DataFrames
-    specs : dict, with `settings["boundaries"]` for the periodic axes and
-        `settings["walls"]` for the others, and a `wall_<u>` vertex column per
-        wall axis (-1 on the low wall, 1 on the high wall, 0 elsewhere)
+        the vertex, edge, face (and cell) datasets
+    specs : dict
+        the specs, with `settings["boundaries"]` for the periodic axes and
+        `settings["walls"]` for the wall axes, and a `wall_<u>` vertex column
+        per wall axis (-1 on the low wall, 1 on the high wall, 0 elsewhere)
 
     Example
     -------
+    ::
 
         points = np.random.random((100, 2)) * 10
         datasets, specs = from_periodic_voronoi(
             points, {"x": [0, 10], "y": [0, 10]}, periodic="x"
         )
         sheet = Sheet("strip", datasets, specs)
+
+        # the same strip with free borders along y
+        datasets, specs = from_periodic_voronoi(
+            points, {"x": [0, 10], "y": [0, 10]}, periodic="x", walls=False
+        )
     """
     import itertools
 
@@ -269,7 +299,7 @@ def from_periodic_voronoi(points, bounds, periodic=None, specs=None, tol=1e-6):
     if missing:
         raise ValueError(f"No bounds for axes {missing}")
     periodic = _periodic_axes(periodic, coords)
-    walls = [u for u in coords if u not in periodic]
+    walls = _wall_axes(walls, coords, periodic)
     lower = np.array([bounds[u][0] for u in coords], dtype=float)
     upper = np.array([bounds[u][1] for u in coords], dtype=float)
     lengths = upper - lower
@@ -281,7 +311,7 @@ def from_periodic_voronoi(points, bounds, periodic=None, specs=None, tol=1e-6):
         if is_periodic[k]:
             points[:, k] = lower[k] + np.mod(points[:, k] - lower[k], lengths[k])
         elif np.any((points[:, k] <= lower[k]) | (points[:, k] >= upper[k])):
-            raise ValueError(f"Points must be strictly between the {coords[k]} walls")
+            raise ValueError(f"Points must be strictly between the {coords[k]} bounds")
 
     options = []
     for k in range(dim):

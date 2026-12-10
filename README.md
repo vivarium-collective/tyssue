@@ -76,8 +76,8 @@ fig, ax = sheet_view(sheet)
 The documentation at [tyssue.readthedocs.io](https://tyssue.readthedocs.io) has:
 
 * **Tutorials**, from basic usage, geometry and visualisation to solvers,
-  rearrangements, cell division, the event manager, type 3 transitions, and
-  tubes, vessels and active migration. The notebooks are also in
+  rearrangements, cell division, the event manager, type 3 transitions,
+  tubes, vessels and active migration, and periodic boundaries. The notebooks are also in
   [doc/notebooks](doc/notebooks).
 * The **API reference** for every module.
 * The [changelog](changelog.md).
@@ -87,10 +87,17 @@ lateral-face fusion and apical-constriction lift on monolayers.
 
 ## What can you simulate?
 
-* **Tissues**: 2D sheets (`Sheet`, also with holes or periodic boundaries),
+* **Tissues**: 2D sheets (`Sheet`, also with holes),
   2D lateral sheets (`LateralSheet`), 3D apical sheets (flat, closed,
   ellipsoid, cylinder and vessel shaped), and 3D monolayers and bulk tissues
   (`Monolayer`).
+* **Periodic boundaries and walls**: any tissue, including monolayers, bulk
+  tissues and infinite tubes, can be periodic along some axes
+  (`settings["boundaries"]`), with free borders or flat walls
+  (`settings["walls"]`) along the others. Generators: `periodic=` in `Sheet.planar_sheet_2d`
+  and `planar_sheet_3d`, `from_periodic_voronoi` and `periodic_cylinder`.
+  See the [periodic boundaries page](doc/periodic.md) and
+  [tutorial](doc/notebooks/G-PeriodicBoundaries.ipynb).
 * **Mechanics**: build a model from effectors (area, volume, perimeter and
   length elasticity, line tension, contractility, surface tension, radial
   tension, chiral torque, active migration and more) with `model_factory`.
@@ -99,6 +106,7 @@ lateral-face fusion and apical-constriction lift on monolayers.
   fixed borders.
 * **Solvers**: `QSSolver` finds the quasi-static (minimum energy) state;
   `EulerSolver` runs overdamped dynamics in time and records a `History`.
+  Both can also relax the size of a periodic box.
 * **Topology changes**: type 1 transitions (neighbour exchange), type 2
   transitions (removal of small triangular cells), type 3 transitions (a border
   vertex joining the free edge of a neighbouring cell, `EulerSolver(..., with_t3=True)`),
