@@ -67,15 +67,21 @@ def test_division_across_box(periodic):
 
 @pytest.mark.parametrize("periodic", ["x", "xy"])
 def test_t1_across_box(periodic):
-    sheet = _sheet(periodic)
-    edge = sheet.edge_df.index[sheet.edge_df["at_x_boundary"]][0]
-    srce, trgt = sheet.edge_df.loc[edge, ["srce", "trgt"]]
-    type1_transition(sheet, edge)
-    assert sheet.validate()
-    PlanarGeometry.update_all(sheet)
-    np.testing.assert_allclose(sheet.face_df["area"].sum(), _box_area(sheet))
-    # no edge crosses the whole box
-    assert sheet.edge_df["length"].max() < 1.5
+    base = _sheet(periodic)
+    lo, hi = base.settings["boundaries"]["x"]
+    # every crossing edge: which one comes first depends on the Voronoi
+    # vertex numbering, which differs between platforms
+    crossing = base.edge_df.index[base.edge_df["at_x_boundary"]]
+    assert len(crossing)
+    for edge in crossing:
+        sheet = base.copy()
+        type1_transition(sheet, edge)
+        assert sheet.validate()
+        PlanarGeometry.update_all(sheet)
+        np.testing.assert_allclose(sheet.face_df["area"].sum(), _box_area(sheet))
+        # no edge is torn across the box (a T1 next to a wall can
+        # legitimately merge two wall edges into one longer edge)
+        assert sheet.edge_df["length"].max() < (hi - lo) / 2
 
 
 def test_t1_near_wall():
