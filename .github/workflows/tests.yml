@@ -28,8 +28,12 @@ jobs:
       # ImageMagick is a system binary, not a Python package, and conda-forge
       # has no win-64 build. The gif tests skip themselves on Windows via
       # tyssue.draw.plt_draw.imagemagick_cmd().
+      # Best effort: some ubuntu-latest images (26.04) have no Ubuntu apt
+      # sources, so the package cannot be found. The gif tests then skip
+      # (listed in the -ra summary) instead of failing the whole leg.
       - name: Install ImageMagick (Linux)
         if: runner.os == 'Linux'
+        continue-on-error: true
         run: sudo apt-get update && sudo apt-get install -y imagemagick
 
       - name: Install ImageMagick (macOS)
