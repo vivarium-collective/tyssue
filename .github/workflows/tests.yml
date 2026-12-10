@@ -11,9 +11,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # macOS runners are scarce on this plan, so macOS runs only the latest
+      # Python, and only for pull requests.
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13"]
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"macos-latest","python-version":"3.13"}]' || '[]') }}
 
     steps:
       - uses: actions/checkout@v4
