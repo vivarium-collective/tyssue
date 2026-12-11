@@ -5,6 +5,7 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 
+from ..geometry.periodic import _inherit_wall_flags, periodic_local
 from ..utils.connectivity import face_face_connectivity
 
 logger = logging.getLogger(name=__name__)
@@ -185,6 +186,7 @@ def drop_two_sided_faces(eptm):
     eptm.face_df.drop(two_sided, axis=0, inplace=True)
 
 
+@periodic_local("face")
 def remove_face(sheet, face):
     """Removes a face from the mesh.
 
@@ -200,6 +202,7 @@ def remove_face(sheet, face):
         [sheet.vert_df, pd.DataFrame(new_vert_data)], ignore_index=True
     )
     new_vert = sheet.vert_df.index[-1]
+    _inherit_wall_flags(sheet, new_vert, verts)
 
     # collapse all edges connected to the face vertices
     for co in ("srce", "trgt"):
@@ -231,6 +234,7 @@ def remove_face(sheet, face):
     return new_vert
 
 
+@periodic_local("edge")
 def collapse_edge(sheet, edge, reindex=True, allow_two_sided=False):
     """Collapses edge and merges it's vertices, creating (or increasing the rank of)
     a rosette structure.
@@ -263,6 +267,7 @@ def collapse_edge(sheet, edge, reindex=True, allow_two_sided=False):
     sheet.vert_df.loc[srce, sheet.coords] = sheet.vert_df.loc[
         [srce, trgt], sheet.coords
     ].mean(axis=0)
+    _inherit_wall_flags(sheet, srce, [srce, trgt])
     sheet.vert_df.drop(trgt, axis=0, inplace=True)
     # rewire
     for co in ("srce", "trgt"):

@@ -4,6 +4,7 @@ parts:
   - caption: Getting started
     chapters:
       - file: install
+      - file: periodic
   - caption: Tutorials
     chapters:
       - file: notebooks/00-Basic_Usage
@@ -21,6 +22,7 @@ parts:
       - file: notebooks/D-FarhadifarModel
       - file: notebooks/E-T3Transitions
       - file: notebooks/F-CylinderVesselMigration
+      - file: notebooks/G-PeriodicBoundaries
   - caption: API reference
     chapters:
       - file: api/core

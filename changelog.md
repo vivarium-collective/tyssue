@@ -1,3 +1,37 @@
+# Unreleased
+
+## Periodic boundaries and walls
+
+See the new "Periodic boundaries and walls" documentation page, and the
+"Periodic boundaries and walls" tutorial, with movies in 2D and 3D.
+
+- **Periodic boundaries for every geometry and solver.** Set
+  `settings["boundaries"]` along any subset of axes. The edge positions are
+  now unwrapped around each cell, so cell centroids, volumes and their
+  gradients are right for bulk tissues and monolayers too (they were only
+  right for 2D faces before). New module `tyssue.geometry.periodic`.
+- **Flat walls**, `settings["walls"]` with `vert_df["wall_<u>"]` flags: wall
+  vertices stay on their wall and slide along it, with any solver, including
+  vivarium-tyssue's. The non periodic axes can also keep free borders
+  (`walls=False`, or `walls="z"` for some axes only, in the generators).
+- The geometry update warns when a cell is too long (more than about half a
+  period) to be unwrapped, instead of computing a wrong geometry silently.
+- **Generators:** `generation.from_periodic_voronoi`,
+  `generation.periodic_cylinder`, and a `periodic=` argument to
+  `Sheet.planar_sheet_2d` and `Sheet.planar_sheet_3d`.
+  `Monolayer.from_flat_sheet` keeps the box and the walls of the sheet.
+- **Box relaxation:** `QSSolver.find_energy_min(..., periodic=True,
+  box="anisotropic")` relaxes each periodic axis on its own (the default,
+  "isotropic", keeps the aspect ratio of non square boxes); new
+  `EulerSolver(..., box_viscosity=..., box=...)`. The quasistatic box gradient
+  no longer leaves the geometry of the incremented box behind.
+- **Topology changes across the box** (T1, T3, divisions, face removal, edge
+  collapse, I-H and H-I transitions) for any periodic axes. Sheet division no
+  longer fails when only one axis is periodic.
+- `BaseGeometry.scale` scales the periodic box and the walls along the scaled
+  axes, and `config.geometry.planar_periodic_sheet` keeps the `geometry`
+  setting.
+
 # What's new in 2.0.0
 
 The first release from the

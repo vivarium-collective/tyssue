@@ -11,6 +11,7 @@ from scipy.optimize import linear_sum_assignment
 from ..core.monolayer import Monolayer
 from ..core.objects import _is_closed_cell, euler_characteristic
 from ..core.sheet import get_opposite
+from ..geometry.periodic import periodic_local
 from ..geometry.utils import rotation_matrix
 from .base_topology import add_vert, close_face, collapse_edge, remove_face
 from .base_topology import split_vert as base_split_vert
@@ -299,6 +300,7 @@ def get_division_vertices(
 
 
 # @check_condition4
+@periodic_local("cell")
 def cell_division(
     eptm, mother, geom, vertices=None, mother_verts=None, daughter_verts=None
 ):
@@ -486,6 +488,7 @@ def find_HIs(eptm, shorts=None):
 
 
 # @check_condition4
+@periodic_local("edge")
 def IH_transition(eptm, edge, recenter=False):
     """
     I → H transition as defined in Okuda et al. 2013
@@ -503,6 +506,7 @@ def IH_transition(eptm, edge, recenter=False):
 
 
 # @check_condition4
+@periodic_local("face")
 def HI_transition(eptm, face, recenter=False):
     """
     H → I transition as defined in Okuda et al. 2013

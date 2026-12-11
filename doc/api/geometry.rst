@@ -10,6 +10,14 @@ Base geometry
    :members:
    :undoc-members:
 
+Periodic boundaries and walls
+-----------------------------
+
+Every geometry handles periodic boundaries and walls through these functions, see :doc:`../periodic`.
+
+.. automodule:: tyssue.geometry.periodic
+   :members:
+
 Planar geometries
 -----------------
 

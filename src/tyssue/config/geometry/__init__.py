@@ -39,7 +39,7 @@ def planar_spec():
 
 def planar_periodic_sheet():
     spec = planar_sheet()
-    spec["settings"] = {"boundaries": {"x": [-1, 1], "y": [-1, 1]}}
+    spec["settings"].update({"boundaries": {"x": [-1, 1], "y": [-1, 1]}})
     return spec
 
 

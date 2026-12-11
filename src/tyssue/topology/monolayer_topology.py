@@ -3,6 +3,7 @@ import logging
 import numpy as np
 
 from ..geometry.bulk_geometry import MonolayerGeometry
+from ..geometry.periodic import periodic_local
 from ..geometry.utils import rotation_matrix
 from .bulk_topology import cell_division as bulk_division
 from .bulk_topology import get_division_vertices
@@ -10,6 +11,7 @@ from .bulk_topology import get_division_vertices
 logger = logging.getLogger(name=__name__)
 
 
+@periodic_local("cell", default_geom=MonolayerGeometry)
 def cell_division(monolayer, mother, orientation="vertical", psi=None):
     """
     Divides the cell mother in the monolayer.

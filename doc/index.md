@@ -33,6 +33,15 @@ Optional extras: `tyssue[viz]` for 3D and interactive visualisation
 Start with the {doc}`notebooks/00-Basic_Usage` tutorial, or browse the API
 reference.
 
+## New: periodic boundaries and walls
+
+Any tissue can be periodic along some of its axes, with free borders or flat
+walls along the others, with every geometry, model and solver: planar and 3D sheets,
+monolayers, bulk tissues, and infinite tubes. Topology changes work across
+the box, and the solvers can relax the box size. See {doc}`periodic` for the
+API, and the {doc}`notebooks/G-PeriodicBoundaries` tutorial for movies of
+growing, chiral and sheared periodic tissues in 2D and 3D.
+
 ## What's new in 2.0
 
 - **Pure Python**: CGAL is no longer a dependency.

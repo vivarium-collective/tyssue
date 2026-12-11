@@ -36,6 +36,11 @@ class Monolayer(Epithelium):
         )
 
         mono = cls(name, datasets, specs)
+        # periodic box and walls of the sheet, walls become planes
+        for key in ("boundaries", "walls"):
+            bounds = apical_sheet.settings.get(key)
+            if bounds and key not in mono.settings:
+                mono.settings[key] = {u: list(b) for u, b in bounds.items()}
         mono.reset_topo()
         return mono
 
