@@ -9,10 +9,22 @@ jobs:
   test:
     name: ${{ matrix.os }} / py${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
+    # macOS is intentionally not in this matrix. GitHub's hosted macOS (arm64)
+    # runners are chronically unavailable for this repo: the macOS jobs sit queued
+    # for 10-20+ minutes and are then abandoned with "The job was not acquired by
+    # Runner of type hosted even after multiple attempts" (zero steps run). An
+    # un-acquired job ends as `cancelled`, which fails the whole workflow and which
+    # `continue-on-error` does NOT rescue (that only covers `failure`), so there is
+    # no way to keep macOS here without GitHub's capacity outages reddening an
+    # otherwise-green suite. The test suite itself passes on every macOS job that
+    # does get a runner. Restore macOS (os: [..., macos-latest]) once hosted arm64
+    # capacity is reliable, or move it to a separate scheduled best-effort workflow
+    # whose failures don't block PRs. timeout-minutes also caps a stuck job.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13"]
 
     steps:
